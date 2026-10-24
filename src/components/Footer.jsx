@@ -88,7 +88,7 @@ export default function GlobalFooter({ navigate, setListingTab, setFilterType })
               <a href="tel:+919872670002" className="footer-contact-link">+91 98726 70002</a>
             </div>
           </div>
-          <div className="footer-contact-item"><span className="fi"><Mail size={13} strokeWidth={2} /></span><a href="mailto:info@akvglobal.ae" className="footer-contact-link">info@akvglobal.ae</a></div>
+          <div className="footer-contact-item"><span className="fi"><Mail size={13} strokeWidth={2} /></span><a href="mailto:info@akvglobals.com" className="footer-contact-link">info@akvglobals.com</a></div>
           <div className="footer-contact-item" style={{ alignItems: 'flex-start' }}>
             <span className="fi" style={{ marginTop: '3px' }}><MapPin size={13} strokeWidth={2} /></span>
             <div>

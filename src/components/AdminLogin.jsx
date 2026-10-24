@@ -20,7 +20,7 @@ export default function AdminLogin({ onLoginSuccess, onCancel }) {
 
     setTimeout(() => {
       // Admin authentication check (default credentials: admin / admin123)
-      if ((username.trim().toLowerCase() === 'admin' || username.trim().toLowerCase() === 'admin@akv.ae') && password === 'admin123') {
+      if ((username.trim().toLowerCase() === 'admin' || username.trim().toLowerCase() === 'admin@akv.ae' || username.trim().toLowerCase() === 'info@akvglobals.com' || username.trim().toLowerCase() === 'admin@akvglobals.com') && password === 'admin123') {
         if (rememberMe) {
           localStorage.setItem('akv_admin_authenticated', 'true');
         } else {
