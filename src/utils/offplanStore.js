@@ -271,6 +271,47 @@ export async function resetOffPlanProjects() {
   return await fetchOffPlanProjectsFromSupabase();
 }
 
+// Upload a project brochure PDF to Supabase Storage (property-images bucket)
+export async function uploadBrochurePdfToSupabase(file) {
+  if (!file) throw new Error('No PDF file provided.');
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  if (!isPdf) {
+    throw new Error('Please select a valid PDF file (.pdf).');
+  }
+
+  const safeName = (file.name || 'brochure.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const filePath = `brochures/${Date.now()}_${safeName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('property-images')
+    .upload(filePath, file, {
+      contentType: 'application/pdf',
+      upsert: false
+    });
+
+  if (uploadError) {
+    console.error('Supabase PDF upload error:', uploadError);
+    throw new Error(uploadError.message || 'Failed to upload PDF to Supabase Storage.');
+  }
+
+  const { data: publicData } = supabase.storage
+    .from('property-images')
+    .getPublicUrl(filePath);
+
+  if (!publicData || !publicData.publicUrl) {
+    throw new Error('Uploaded PDF but could not resolve its public URL.');
+  }
+
+  return {
+    pdfUrl: publicData.publicUrl,
+    pdfName: file.name || safeName
+  };
+}
+
 // Submit Inquiry to Supabase
 export async function submitInquiry(inquiryData) {
   if (isSupabaseConfigured && supabase) {

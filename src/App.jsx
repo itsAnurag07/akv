@@ -385,6 +385,8 @@ function PropertyDetailSection({ propertyId, onNavigate, projects = [] }) {
                   <a
                     href={p.pdfUrl}
                     download={p.pdfName || `${p.name}_Brochure.pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="btn btn-gold"
                     style={{ padding: '8px 18px', fontSize: '13px', textDecoration: 'none' }}
                   >

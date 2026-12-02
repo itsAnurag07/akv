@@ -8,7 +8,8 @@ import {
   addOffPlanProject,
   updateOffPlanProject,
   deleteOffPlanProject,
-  resetOffPlanProjects
+  resetOffPlanProjects,
+  uploadBrochurePdfToSupabase
 } from '../utils/offplanStore';
 import './AdminDashboard.css';
 import {
@@ -69,6 +70,10 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
   const [isGalleryModalOpen, setIsGalleryModalOpen] = useState(false);
   const [wpGallery, setWpGallery] = useState([]);
   const [isLoadingGallery, setIsLoadingGallery] = useState(false);
+
+  // Brochure PDF Upload states
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+  const [pdfUploadStatusText, setPdfUploadStatusText] = useState('');
   
   // Form State
   const [formData, setFormData] = useState({
@@ -86,10 +91,14 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
     desc: '',
     amenities: 'Lagoon Access, Swimming Pool, Fitness Center, 24/7 Security, Valet Parking',
     imgUrlInput: '',
-    images: []
+    images: [],
+    pdfUrl: '',
+    pdfName: '',
+    pdfUrlInput: ''
   });
 
   const fileInputRef = useRef(null);
+  const pdfInputRef = useRef(null);
 
   // Load project list on mount directly from Supabase DB
   useEffect(() => {
@@ -144,7 +153,10 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
       desc: 'Exclusive luxury off-plan development with state-of-the-art amenities and prime location in Dubai.',
       amenities: 'Infinity Pool, Private Beach, Concierge, Valet Parking, Spa & Gym',
       imgUrlInput: '',
-      images: ['images/offplan.png', 'images/penthouse.png']
+      images: ['images/offplan.png', 'images/penthouse.png'],
+      pdfUrl: '',
+      pdfName: '',
+      pdfUrlInput: ''
     });
     setModalMode('create');
     setEditingId(null);
@@ -168,7 +180,10 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
       desc: project.desc || '',
       amenities: Array.isArray(project.amenities) ? project.amenities.join(', ') : (project.amenities || ''),
       imgUrlInput: '',
-      images: project.images && project.images.length > 0 ? project.images : [project.img || 'images/offplan.png']
+      images: project.images && project.images.length > 0 ? project.images : [project.img || 'images/offplan.png'],
+      pdfUrl: project.pdfUrl || '',
+      pdfName: project.pdfName || '',
+      pdfUrlInput: ''
     });
     setEditingId(project.id);
     setModalMode('edit');
@@ -288,6 +303,62 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
     });
   };
 
+  // Handle Brochure PDF File Upload (Supabase Storage)
+  const handlePdfUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (!isPdf) {
+      showToast('Please select a valid PDF file (.pdf).');
+      if (e.target) e.target.value = '';
+      return;
+    }
+
+    setIsUploadingPdf(true);
+    setPdfUploadStatusText(`Uploading "${file.name}" to Supabase Storage...`);
+    try {
+      const result = await uploadBrochurePdfToSupabase(file);
+      setFormData(prev => ({
+        ...prev,
+        pdfUrl: result.pdfUrl,
+        pdfName: result.pdfName
+      }));
+      showToast(`Uploaded PDF "${result.pdfName}"! Click Save Changes to publish.`);
+    } catch (err) {
+      console.error('PDF upload failed:', err);
+      showToast(`PDF upload failed: ${err.message}`);
+    } finally {
+      setIsUploadingPdf(false);
+      setPdfUploadStatusText('');
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  // Attach Brochure PDF via Direct URL
+  const handleAttachPdfUrl = () => {
+    const url = (formData.pdfUrlInput || '').trim();
+    if (!url) return;
+    const guessedName = decodeURIComponent(url.split('/').pop()?.split('?')[0] || '') || `${formData.name || 'Project'}_Brochure.pdf`;
+    setFormData(prev => ({
+      ...prev,
+      pdfUrl: url,
+      pdfName: prev.pdfName || (guessedName.toLowerCase().endsWith('.pdf') ? guessedName : `${guessedName}.pdf`),
+      pdfUrlInput: ''
+    }));
+    showToast('Brochure PDF URL attached! Click Save Changes to publish.');
+  };
+
+  // Remove Attached Brochure PDF
+  const handleRemovePdf = () => {
+    setFormData(prev => ({
+      ...prev,
+      pdfUrl: '',
+      pdfName: ''
+    }));
+    showToast('Brochure PDF removed. Click Save Changes to update.');
+  };
+
   // Handle Form Submit
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -296,6 +367,11 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
 
     if (isUploadingImage) {
       alert('Please wait for the current photo upload to finish before saving.');
+      return;
+    }
+
+    if (isUploadingPdf) {
+      alert('Please wait for the PDF upload to finish before saving.');
       return;
     }
 
@@ -329,7 +405,9 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
         amenities: amenitiesArray,
         img: finalImages[0],
         images: finalImages,
-        community: formData.location.trim()
+        community: formData.location.trim(),
+        pdfUrl: formData.pdfUrl || '',
+        pdfName: formData.pdfName || ''
       };
 
       let savedItem = null;
@@ -391,7 +469,9 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
         amenities: amenitiesArray,
         img: finalImages[0],
         images: finalImages,
-        community: project.community || project.location
+        community: project.community || project.location,
+        pdfUrl: project.pdfUrl || '',
+        pdfName: project.pdfName || ''
       };
 
       const updatedList = await addOffPlanProject(copyPayload);
@@ -563,6 +643,11 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
                   <div className="admin-card-badges">
                     <span className="badge-dev">{p.developer}</span>
                     <span className="badge-comp">{p.completion}</span>
+                    {p.pdfUrl && (
+                      <span className="badge-dev" style={{ background: 'rgba(16, 185, 129, 0.9)', color: '#fff', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <FileText size={11} /> PDF
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -643,7 +728,14 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
                       <div className="table-proj-info">
                         <img src={p.img || (p.images && p.images[0])} alt={p.name} className="table-thumb" />
                         <div>
-                          <div className="table-proj-name">{p.name}</div>
+                          <div className="table-proj-name" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span>{p.name}</span>
+                            {p.pdfUrl && (
+                              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.18)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.35)' }}>
+                                PDF
+                              </span>
+                            )}
+                          </div>
                           <div className="table-proj-loc">{p.location}</div>
                         </div>
                       </div>
@@ -986,6 +1078,91 @@ export default function AdminDashboard({ onNavigate, onLogout, onProjectsChange 
                         </div>
                       </div>
                     )}
+                  </div>
+
+                  {/* ── PROJECT BROCHURE PDF UPLOAD SECTION ── */}
+                  <div className="form-group-full" style={{ marginTop: '14px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                    <label className="admin-label" style={{ fontSize: '15px', color: 'var(--c-gold)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <FileText size={18} /> Project Brochure &amp; Floor Plan (PDF)
+                    </label>
+
+                    <div className="image-upload-zone" onClick={() => pdfInputRef.current?.click()} style={{ padding: '20px' }}>
+                      <UploadCloud size={32} className="upload-icon" />
+                      <div className="upload-text-main">
+                        {formData.pdfUrl ? 'Click to Replace Brochure PDF' : 'Click to Upload Project Brochure PDF'}
+                      </div>
+                      <div className="upload-text-sub">
+                        Upload an official developer brochure or floorplan (.pdf) directly to Supabase Storage.
+                      </div>
+                      <input
+                        type="file"
+                        ref={pdfInputRef}
+                        onChange={handlePdfUpload}
+                        accept="application/pdf,.pdf"
+                        style={{ display: 'none' }}
+                      />
+                    </div>
+
+                    {isUploadingPdf && (
+                      <div className="admin-wp-upload-banner">
+                        <RefreshCw size={20} className="spin" style={{ color: 'var(--c-gold)', flexShrink: 0 }} />
+                        <div>
+                          <div style={{ color: '#fff', fontWeight: 600, fontSize: '13px' }}>Uploading Brochure PDF</div>
+                          <div style={{ color: 'var(--c-gold)', fontSize: '12px' }}>{pdfUploadStatusText}</div>
+                        </div>
+                      </div>
+                    )}
+
+                    {formData.pdfUrl && (
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', padding: '12px 14px', borderRadius: '10px', background: 'rgba(197, 160, 89, 0.1)', border: '1px solid rgba(197, 160, 89, 0.45)', marginBottom: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                          <FileText size={20} style={{ color: 'var(--c-gold)', flexShrink: 0 }} />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ color: '#fff', fontWeight: 600, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {formData.pdfName || 'Project_Brochure.pdf'}
+                            </div>
+                            <div style={{ color: '#94a3b8', fontSize: '11px' }}>Brochure PDF attached — visitors can view &amp; download online</div>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <a
+                            href={formData.pdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-admin-secondary"
+                            style={{ padding: '6px 10px', fontSize: '12px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                          >
+                            <ExternalLink size={13} /> Preview
+                          </a>
+                          <button
+                            type="button"
+                            className="btn-admin-secondary"
+                            onClick={handleRemovePdf}
+                            style={{ padding: '6px 10px', fontSize: '12px', color: '#f87171', borderColor: 'rgba(248, 113, 113, 0.4)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                          >
+                            <Trash2 size={13} /> Remove
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input
+                        type="text"
+                        className="admin-input"
+                        placeholder="Or paste direct PDF URL (https://.../brochure.pdf)"
+                        value={formData.pdfUrlInput}
+                        onChange={(e) => setFormData({ ...formData, pdfUrlInput: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        className="btn-admin-secondary"
+                        onClick={handleAttachPdfUrl}
+                        style={{ flexShrink: 0 }}
+                      >
+                        Attach PDF URL
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

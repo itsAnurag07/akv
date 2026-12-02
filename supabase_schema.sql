@@ -49,6 +49,11 @@ CREATE TABLE IF NOT EXISTS public.inquiries (
 ALTER TABLE public.offplan_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;
 
+-- 3b. Grant API role privileges (required on newer Supabase projects)
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.offplan_projects TO anon, authenticated;
+GRANT SELECT, INSERT ON public.inquiries TO anon, authenticated;
+
 -- 4. RLS Policies for Off-Plan Projects
 -- Allow public read access to all properties
 CREATE POLICY "Allow public read on offplan_projects" 
